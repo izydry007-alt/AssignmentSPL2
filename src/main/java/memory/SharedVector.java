@@ -1,10 +1,12 @@
 package memory;
 
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 
 public class SharedVector {
     private static final AtomicLong NEXT_ID = new AtomicLong();
 
+    private final ReentrantReadWriteLock lock = new ReentrantReadWriteLock();
     private final long id = NEXT_ID.getAndIncrement();
     private final double[] vector;
 
@@ -33,22 +35,29 @@ public class SharedVector {
     }
 
     public void readLock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.readLock().lock();
     }
 
     public void readUnlock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.readLock().unlock();
     }
 
     public void writeLock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.writeLock().lock();
     }
 
     public void writeUnlock() {
-        throw new UnsupportedOperationException("Not implemented");
+        lock.writeLock().unlock();
     }
 
     public double[] toArray() {
-        throw new UnsupportedOperationException("Not implemented");
+        readLock();
+        try{
+            double[] copy = new double[vector.length];
+            System.arraycopy(vector, 0, copy, 0, vector.length);
+            return copy;
+        } finally {
+            readUnlock();
+        }
     }
 }
