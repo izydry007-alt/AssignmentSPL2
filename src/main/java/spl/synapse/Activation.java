@@ -29,6 +29,7 @@ public enum Activation {
     }
 
     public double apply(double z) {
+<<<<<<< HEAD
         switch (this) {
             case RELU:
                 return Math.max(0.0, z);
@@ -79,4 +80,16 @@ public enum Activation {
             out[k] /= sum;
         }
     } 
+=======
+        throw new UnsupportedOperationException("Not implemented");
+    }
+
+    public double derivative(double z, double a) {
+        throw new UnsupportedOperationException("Not implemented");
+    }
+
+    public static void softmaxRow(double[] z, double[] out) {
+        throw new UnsupportedOperationException("Not implemented");
+    }
+>>>>>>> origin/izhar
 }
