@@ -1,10 +1,10 @@
 package spl.synapse.kernel;
 
+import java.util.ArrayList;
 import java.util.List;
 
 public final class Partitioner {
     private Partitioner() {
-        this; 
     }
 
     public static int chunkSize(int units, int numThreads) {
@@ -14,7 +14,7 @@ public final class Partitioner {
     }
 
     public static List<KernelTask> split(int units, int numThreads, UnitRange body) {
-        List<KernelTask> ret = new List<KernelTask>;
+        List<KernelTask> ret = new ArrayList<KernelTask>();
         int chunkSize = chunkSize(units, numThreads); 
         int nextFirst = 0;
         int index = 0;

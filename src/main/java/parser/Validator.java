@@ -1,39 +1,47 @@
 package parser;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
+
+import com.fasterxml.jackson.databind.JsonNode;
+
+import spl.synapse.Activation;
+
 import java.nio.file.Path;
 
 public final class Validator {
     private Validator() {
-        this.();
     }
 
     public static InputSpec validate(Path inputFile) throws SynapseException {
-        JsonNode spec = parser.InputParser.parse(inputFile.toString());
+        InputParser parser = new InputParser();
+        JsonNode spec = parser.parse(inputFile.toString());
 
         String mode = spec.get("mode").asText();
-        if(isvalid(mode, "string", mode -> !mode.equals("train") && !mode.equals("infer"))) {
+        JsonNode modeNode = spec.get("mode");
+        if(isvalid(modeNode, "string", flag -> !mode.equals("train")) && !mode.equals("infer")) {
             throw SynapseException.malformed();
         }
 
         //E1 start
-        jsonNode layers = spec.get("layers");
-        jsonNode inputs = spec.get("inputs");
-        if((isvalid(layers,"array", layers -> layers.size() == 0)) || (isvalid(inputs,"array", inputs -> inputs.size() == 0))) {
+        JsonNode layers = spec.get("layers");
+        JsonNode inputs = spec.get("inputs");
+        if((isvalid(layers,"array", flag -> layers.size() == 0)) || (isvalid(inputs,"array", flag -> inputs.size() == 0))) {
             throw SynapseException.malformed();
         }
 
-        jsonNode weights;
-        jsonNode bias;
-        for(jsonNode layer : layers) {
+        JsonNode weights;
+        JsonNode bias;
+        for(JsonNode layer : layers) {
             weights = layer.get("weights");
             bias = layer.get("bias");
-            if(isvalid(weights,"array", weights -> weights.size() == 0)) {
+            if(isvalid(weights,"array", flag -> weights.size() == 0)) {
                 throw SynapseException.malformed();
             }
-            if(isvalid(bias,"array", bias -> bias.size() == 0)) {
+            if(isvalid(bias,"array", flag -> bias.size() == 0)) {
                 throw SynapseException.malformed();
             }
-            if(isvalid(layer.get("activation"),"string", activation -> false)) {
+            if(isvalid(layer.get("activation"),"string", flag -> false)) {
                 throw SynapseException.malformed();
             }
         }
@@ -62,15 +70,15 @@ public final class Validator {
         }
 
         int index = 0;
-        for (jsonNode layer : layers) {
+        for (JsonNode layer : layers) {
             if (!isMatrixValid(layer.get("weights"))) {
                 throw SynapseException.invalidMatrix("layers[" + index + "].weights");
             }
             index++;
         }
         
-        int index = 0;
-        for (jsonNode layer : layers) {
+        index = 0;
+        for (JsonNode layer : layers) {
             if (!isMatrixValid(layer.get("bias"))) {
                 throw SynapseException.invalidMatrix("layers[" + index + "].bias");
             }
@@ -80,8 +88,8 @@ public final class Validator {
         //E6 end
         
         //E2 start
-        int index = 0;
-        for (jsonNode layer : layers) {
+        index = 0;
+        for (JsonNode layer : layers) {
             if (!isValidActivation(layer.get("activation").asText())) {
                 throw SynapseException.unknownActivation(index, layer.get("activation").asText());
             }
@@ -137,7 +145,7 @@ public final class Validator {
             throw SynapseException.trainRequiresSoftmax(layers.size() - 1);
         }
 
-        if(!double.isFinite(spec.get("learningRate").asDouble()) || spec.get("epochs").asInt() < 1 || spec.get("batchSize").asInt() < 1){
+        if(!Double.isFinite(spec.get("learningRate").asDouble()) || spec.get("epochs").asInt() < 1 || spec.get("batchSize").asInt() < 1){
             throw SynapseException.invalidTrainingParameters(); 
         }
 
@@ -154,18 +162,18 @@ public final class Validator {
 
         //E4 end
         List<LayerSpec> layerSpecs = parseLayers(spec.get("layers"));
-        Double[][] inputs = jsonNodeToDoubleArray(spec.get("inputs"));;
+        Double[][] inputs = JsonNodeToDoubleArray(spec.get("inputs"));;
         if(spec.get("mode").asText().equals("train")){
-            int[] labels = jsonNodeToIntArray(spec.get("labels"));
+            int[] labels = JsonNodeToIntArray(spec.get("labels"));
             double learningRate = spec.get("learningRate").asDouble();
             return InputSpec.forTraining(layerSpecs, inputs, labels, learningRate, spec.get("epochs").asInt(), spec.get("batchSize").asInt());
         } else {
-            return InputSpec.forInference(layerSpecs, inputsSpecs);
+            return InputSpec.forInference(layerSpecs, inputs);
         }
     }
 
-    public static boolean isvalid(JsonNode o, string type, Function<JsonNode> subValidator) {
-        if (o == null || o.isNull() || !o.getNodeType().equals(type.toUppercase())) {
+    public static boolean isvalid(JsonNode o, String type, Function<JsonNode,Boolean> subValidator) {
+        if (o == null || o.isNull() || !o.getNodeType().name().equals(type.toUpperCase())) {
             return true;
         }
         return subValidator.apply(o);
@@ -188,7 +196,7 @@ public final class Validator {
         return activation.equals("relu") || activation.equals("sigmoid") || activation.equals("softmax");
     }
 
-    public static double[][] jsonNodeToDoubleArray(JsonNode matrix) {
+    public static double[][] JsonNodeToDoubleArray(JsonNode matrix) {
         double[][] result = new double[matrix.size()][matrix.get(0).size()];
         for (int i = 0; i < matrix.size(); i++) {
             for (int j = 0; j < matrix.get(i).size(); j++) {
@@ -198,7 +206,7 @@ public final class Validator {
         return result;
     }
 
-    public static int[] jsonNodeToIntArray(JsonNode array) {
+    public static int[] JsonNodeToIntArray(JsonNode array) {
         int[] result = new int[array.size()];
         for (int i = 0; i < array.size(); i++) {
             result[i] = array.get(i).asInt();
@@ -209,8 +217,8 @@ public final class Validator {
     public static List<LayerSpec> parseLayers(JsonNode layers) {
         List<LayerSpec> layerSpecs = new ArrayList<>();
         for (JsonNode layer : layers) {
-            double[][] weights = jsonNodeToDoubleArray(layer.get("weights"));
-            double[][] bias = jsonNodeToDoubleArray(layer.get("bias"));
+            double[][] weights = JsonNodeToDoubleArray(layer.get("weights"));
+            double[][] bias = JsonNodeToDoubleArray(layer.get("bias"));
             String activationStr = layer.get("activation").asText();
             Activation activation = Activation.fromName(activationStr);
             layerSpecs.add(new LayerSpec(weights, bias, activation));

@@ -1,5 +1,6 @@
 package scheduling;
 import java.util.Random;
+import java.util.ArrayList;
 import java.util.List;
 
 public class TiredExecutor {
@@ -31,17 +32,19 @@ public class TiredExecutor {
     }
 
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
-        while(!tasks.isEmpty() && !failed){
-            try{
+        try{
+            while(!tasks.isEmpty() && !failed){
                 act(tasks);
+                
             }
-            catch (InterruptedException e){
-                failed = true;
-            }
-            
+            handler(tasks);
         }
-        handler(tasks);
-        failed = false; 
+        catch(InterruptedException e){
+            failed = true;
+            handler(tasks);
+            failed = false;
+            throw e;
+        }
     }
 
     synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
@@ -66,7 +69,7 @@ public class TiredExecutor {
     public int getLowestFatigueWorker(){
         int LFI = 0; 
         for(int i = 1; i < workers.length; i++){
-            if(workers[i].compareTo(workers[LFI].getFatigue()) < 0){
+            if(workers[i].compareTo(workers[LFI]) < 0){
                 LFI = i;
             }
         }
@@ -82,6 +85,7 @@ public class TiredExecutor {
     }
 
     public void handler(List<Runnable> tasks) throws InterruptedException{
+
         synchronized(this){
             while(pending != numOfTasks){
                 wait(); 
@@ -118,7 +122,8 @@ public class TiredExecutor {
                 throw e;
             }
         }
+    }
+}
             
 
 
-}

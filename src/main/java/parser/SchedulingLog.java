@@ -6,6 +6,9 @@ import scheduling.TiredThread;
 
 import java.io.Closeable;
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -20,16 +23,27 @@ public final class SchedulingLog implements Closeable {
         Files.write(path, (TASK_HEADER + "\n").getBytes(StandardCharsets.UTF_8));
     }
 
-    public void tasks(int batch, int epoch, int step, KernelType kernel, String target, List<KernelTask> tasks) {
-        for(KernelTask t: tasks){
-            String message = ""+batch+","+epoch+","+step+","+kernel.logName()+","+target+","t.getWorkerId()+","+t.getFirst()+","+t.getLast()+","+task.getStartNs()+","+task.getEndNs();
-            Files.write(path, (TASK_HEADER + "\n").getBytes(StandardCharsets.UTF_8));
+    public void tasks(int batch, int epoch, int step, KernelType kernel, String target, List<KernelTask> tasks){
+        for(KernelTask task: tasks){
+            String message = ""+batch+","+epoch+","+step+","+kernel.logName()+","+target+","+task.getWorkerId()+","+task.getFirst()+","+task.getLast()+","+task.getStartNs()+","+task.getEndNs();
+            try{
+                Files.write(path, (message + "\n").getBytes(StandardCharsets.UTF_8));
+            } 
+            catch (IOException e) {
+                throw new UncheckedIOException("Failed to write scheduling log", e);
+            }
         }
     }
 
     public void workers(TiredThread[] workers) {
-        for(TiredThread[] worker: workers){
+        for(TiredThread worker: workers){
             String message = ""+worker.getWorkerId()+","+worker.getFatigue()+","+worker.getTimeUsed() +","+worker.getTimeIdle();
+            try {
+                Files.write(path, (message + "\n").getBytes(StandardCharsets.UTF_8));
+            } 
+            catch (IOException e) {
+                throw new UncheckedIOException("Failed to write scheduling log", e);
+            }
         }
     }
 
