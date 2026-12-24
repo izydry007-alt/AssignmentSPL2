@@ -1,9 +1,5 @@
 package scheduling;
-<<<<<<< HEAD
-
-=======
 import java.util.Random;
->>>>>>> origin/izhar
 import java.util.List;
 
 public class TiredExecutor {
@@ -12,28 +8,6 @@ public class TiredExecutor {
     private final List<TiredThread> idle;
 
     private int pending;
-<<<<<<< HEAD
-
-    public TiredExecutor(int numThreads) {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
-    public void submitAll(List<Runnable> tasks) throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
-    synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
-    public void shutdown() throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
-    public TiredThread[] getWorkers() {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-=======
     private volatile boolean failed = false; 
     private int numOfTasks = 0; 
 
@@ -147,5 +121,4 @@ public class TiredExecutor {
             
 
 
->>>>>>> origin/izhar
 }

@@ -5,13 +5,6 @@ import parser.SynapseException;
 
 public final class InferenceRunner {
     private InferenceRunner() {
-<<<<<<< HEAD
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
-    public static String run(InputSpec spec, BatchRunner runner) throws SynapseException, InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
-=======
         this;
     }
 
@@ -45,6 +38,5 @@ public final class InferenceRunner {
     public static void runACTIVATOR(InputSpec spec, int layer, SharedMatrix a, SharedMatrix z, BatchRunner runner,int units, int [] argmax){
         UnitRange body = Kernels.activate(z,a,spec.getLayers.get(layer).getActivation(), argmax); 
         runner.run("ACTIVATE","layer["+layer+"]",units,body); 
->>>>>>> origin/izhar
     }
 }

@@ -80,7 +80,4 @@ public class Main {
         return 2;
     }
 }
-<<<<<<< HEAD
-=======
 
->>>>>>> origin/izhar

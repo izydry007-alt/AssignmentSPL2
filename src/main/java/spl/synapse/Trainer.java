@@ -4,16 +4,6 @@ import parser.InputSpec;
 import parser.SynapseException;
 
 public final class Trainer {
-<<<<<<< HEAD
-    public Trainer(InputSpec spec, BatchRunner runner) {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
-    public String run() throws SynapseException, InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-}
-=======
     InputSpec spec; 
     BatchRunner runner; 
     public Trainer(InputSpec spec, BatchRunner runner) {
@@ -158,4 +148,3 @@ public final class Trainer {
     }
 }
 
->>>>>>> origin/izhar

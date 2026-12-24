@@ -1,22 +1,9 @@
 package parser;
-<<<<<<< HEAD
-
-=======
 import java.util.function.Function;
->>>>>>> origin/izhar
 import java.nio.file.Path;
 
 public final class Validator {
     private Validator() {
-<<<<<<< HEAD
-        throw new UnsupportedOperationException("Not implemented");
-    }
-
-    public static InputSpec validate(Path inputFile) throws SynapseException {
-        throw new UnsupportedOperationException("Not implemented");
-    }
-}
-=======
         this.();
     }
 
@@ -235,4 +222,3 @@ public final class Validator {
 
 }
 
->>>>>>> origin/izhar
