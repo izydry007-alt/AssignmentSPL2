@@ -16,7 +16,7 @@ public class InputParser {
     public JsonNode parse(String inputPath) throws SynapseException {
         try {
             JsonNode root = MAPPER.readTree(new File(inputPath));
-            if (root == null || root.isMissingNode()) {
+            if (root == null || root.isMissingNode()||!(root.isObject())) {
                 throw SynapseException.malformed();
             }
             return root;

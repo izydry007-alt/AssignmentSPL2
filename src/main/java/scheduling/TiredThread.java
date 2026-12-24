@@ -48,11 +48,18 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
     }
 
     public void newTask(Runnable task) throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
+        try{
+            handoff.put(task);
+        }
+        } 
+        catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+        }
     }
 
     public void shutdown() throws InterruptedException {
-        throw new UnsupportedOperationException("Not implemented");
+        handoff.put(POISON_PILL);
     }
 
     @Override
