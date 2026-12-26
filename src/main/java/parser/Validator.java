@@ -30,11 +30,10 @@ public final class Validator {
             throw SynapseException.malformed();
         }
 
-        JsonNode weights;
-        JsonNode bias;
+         
         for(JsonNode layer : layers) {
-            weights = layer.get("weights");
-            bias = layer.get("bias");
+            JsonNode weights = layer.get("weights");
+            JsonNode bias = layer.get("bias");
             if(isvalid(weights,"array", flag -> weights.size() == 0)) {
                 throw SynapseException.malformed();
             }
@@ -145,8 +144,15 @@ public final class Validator {
             throw SynapseException.trainRequiresSoftmax(layers.size() - 1);
         }
 
-        if(!Double.isFinite(spec.get("learningRate").asDouble()) || spec.get("epochs").asInt() < 1 || spec.get("batchSize").asInt() < 1){
-            throw SynapseException.invalidTrainingParameters(); 
+        //E3 start
+        if(!Double.isFinite(spec.get("learningRate").asDouble())){
+            throw SynapseException.badHyperParameter("learningRate"); 
+        }
+        if (spec.get("epochs").asInt() < 1) {
+            throw SynapseException.badHyperParameter("epochs");
+        }
+        if (spec.get("batchSize").asInt() < 1) {
+            throw SynapseException.badHyperParameter("batchSize");
         }
 
         //E4 start
@@ -162,13 +168,13 @@ public final class Validator {
 
         //E4 end
         List<LayerSpec> layerSpecs = parseLayers(spec.get("layers"));
-        Double[][] inputs = JsonNodeToDoubleArray(spec.get("inputs"));;
+        double[][] inputsArr = JsonNodeToDoubleArray(spec.get("inputs"));;
         if(spec.get("mode").asText().equals("train")){
             int[] labels = JsonNodeToIntArray(spec.get("labels"));
             double learningRate = spec.get("learningRate").asDouble();
-            return InputSpec.forTraining(layerSpecs, inputs, labels, learningRate, spec.get("epochs").asInt(), spec.get("batchSize").asInt());
+            return InputSpec.forTraining(layerSpecs, inputsArr, labels, learningRate, spec.get("epochs").asInt(), spec.get("batchSize").asInt());
         } else {
-            return InputSpec.forInference(layerSpecs, inputs);
+            return InputSpec.forInference(layerSpecs, inputsArr);
         }
     }
 
@@ -229,4 +235,3 @@ public final class Validator {
 
 
 }
-
