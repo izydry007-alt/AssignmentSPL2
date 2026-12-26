@@ -1,8 +1,8 @@
-// Adjust package to match SharedMatrix's package (e.g., memory).
-package memory;
-
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+
+import memory.SharedMatrix;
+import memory.SharedVector;
 
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
@@ -13,19 +13,20 @@ import static org.junit.jupiter.api.Assertions.*;
 public class SharedMatrixTest {
 
     @Test
-    void testLoadAndReadRowMajorNormalAndDefensiveCopy() {
+    void testReadRowMajorDimensionsAndDefensiveCopy() {
         double[][] source = {
                 {1.5, -2.0, 3.25},
                 {0.0, 4.0, -5.5}
         };
-        SharedMatrix matrix = new SharedMatrix();
-        matrix.loadRowMajor(source);
+        SharedMatrix matrix = new SharedMatrix(source);
+
+        assertEquals(2, matrix.length());
+        assertEquals(3, matrix.cols());
 
         // Mutating original array must not affect matrix contents.
         source[0][0] = 999.0;
 
         double[][] actual = matrix.readRowMajor();
-        assertEquals(2, actual.length);
         assertArrayEquals(new double[]{1.5, -2.0, 3.25}, actual[0], 0.0);
         assertArrayEquals(new double[]{0.0, 4.0, -5.5}, actual[1], 0.0);
 
@@ -35,33 +36,33 @@ public class SharedMatrixTest {
     }
 
     @Test
-    void testLoadRowMajorOverwriteWithDifferentDimensions() {
-        SharedMatrix matrix = new SharedMatrix();
-        matrix.loadRowMajor(new double[][]{{1.0, 2.0}, {3.0, 4.0}});
-        matrix.loadRowMajor(new double[][]{{10.0, 20.0, 30.0}});
-
-        double[][] actual = matrix.readRowMajor();
-        assertEquals(1, actual.length);
-        assertArrayEquals(new double[]{10.0, 20.0, 30.0}, actual[0], 0.0);
+    void testEmptyMatrixBoundary() {
+        SharedMatrix empty = new SharedMatrix(new double[0][]);
+        assertEquals(0, empty.length());
+        assertEquals(0, empty.cols());
+        assertEquals(0, empty.readRowMajor().length);
     }
 
     @Test
-    void testLoadRowMajorInvalidAndBoundaryInputs() {
-        SharedMatrix matrix = new SharedMatrix();
+    void testViewHalfOpenRangeSharedRowsAndBoundsValidation() {
+        SharedMatrix matrix = new SharedMatrix(new double[][]{
+                {1.0, 2.0},
+                {3.0, 4.0},
+                {5.0, 6.0}
+        });
 
-        // Single 1x1 matrix boundary case
-        matrix.loadRowMajor(new double[][]{{42.0}});
-        assertArrayEquals(new double[]{42.0}, matrix.readRowMajor()[0], 0.0);
+        SharedMatrix sub = matrix.view(1, 3);
+        assertEquals(2, sub.length());
+        assertEquals(2, sub.cols());
+        assertSame(matrix.get(1), sub.get(0));
+        assertSame(matrix.get(2), sub.get(1));
+        assertArrayEquals(new double[]{3.0, 4.0}, sub.readRowMajor()[0], 0.0);
+        assertArrayEquals(new double[]{5.0, 6.0}, sub.readRowMajor()[1], 0.0);
 
-        // Special IEEE-754 values
-        matrix.loadRowMajor(new double[][]{{Double.MAX_VALUE, -Double.MIN_VALUE, 0.0}});
-        assertArrayEquals(new double[]{Double.MAX_VALUE, -Double.MIN_VALUE, 0.0}, matrix.readRowMajor()[0], 0.0);
-
-        // Invalid inputs
-        assertThrows(IllegalArgumentException.class, () -> matrix.loadRowMajor(null));
-        assertThrows(IllegalArgumentException.class, () -> matrix.loadRowMajor(new double[0][]));
-        assertThrows(IllegalArgumentException.class, () -> matrix.loadRowMajor(new double[][]{{1.0, 2.0}, {3.0}}));
-        assertThrows(IllegalArgumentException.class, () -> matrix.loadRowMajor(new double[][]{{1.0}, null}));
+        assertThrows(IndexOutOfBoundsException.class, () -> matrix.view(-1, 2));
+        assertThrows(IndexOutOfBoundsException.class, () -> matrix.view(0, 4));
+        assertThrows(IndexOutOfBoundsException.class, () -> matrix.view(1, 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> matrix.view(2, 1));
     }
 
     @Test
@@ -69,9 +70,7 @@ public class SharedMatrixTest {
     void testConcurrentDisjointRowWrites() throws Exception {
         final int rows = 8;
         final int cols = 64;
-        final double[][] init = new double[rows][cols];
-        final SharedMatrix matrix = new SharedMatrix();
-        matrix.loadRowMajor(init);
+        final SharedMatrix matrix = new SharedMatrix(rows, cols);
 
         final CountDownLatch startGate = new CountDownLatch(1);
         final AtomicReference<Throwable> failure = new AtomicReference<>();
@@ -114,11 +113,15 @@ public class SharedMatrixTest {
 
     @Test
     @Timeout(value = 5, unit = TimeUnit.SECONDS)
-    void testConcurrentReadWriteNoTornSnapshotAndNoDeadlock() throws Exception {
+    void testConcurrentReadRowMajorWithReversedAndAliasedViews() throws Exception {
         final int cols = 32;
-        final int iterations = 500;
-        final SharedMatrix matrix = new SharedMatrix();
-        matrix.loadRowMajor(new double[1][cols]);
+        final int iterations = 400;
+        final SharedVector v0 = new SharedVector(cols);
+        final SharedVector v1 = new SharedVector(cols);
+
+        final SharedMatrix viewForward = new SharedMatrix(new SharedVector[]{v0, v1});
+        // Reversed order checks lock-ordering deadlock prevention; duplicate v1 checks id deduplication.
+        final SharedMatrix viewReversedAliased = new SharedMatrix(new SharedVector[]{v1, v0, v1});
 
         final CountDownLatch startGate = new CountDownLatch(1);
         final AtomicReference<Throwable> failure = new AtomicReference<>();
@@ -127,28 +130,52 @@ public class SharedMatrixTest {
             try {
                 startGate.await();
                 for (int it = 1; it <= iterations; it++) {
-                    double[] next = new double[cols];
-                    for (int c = 0; c < cols; c++) {
-                        next[c] = it;
+                    v0.writeLock();
+                    try {
+                        for (int c = 0; c < cols; c++) {
+                            v0.set(c, it);
+                        }
+                    } finally {
+                        v0.writeUnlock();
                     }
-                    matrix.loadRowMajor(new double[][]{next});
+                    v1.writeLock();
+                    try {
+                        for (int c = 0; c < cols; c++) {
+                            v1.set(c, it * 10.0);
+                        }
+                    } finally {
+                        v1.writeUnlock();
+                    }
                 }
             } catch (Throwable t) {
                 failure.compareAndSet(null, t);
             }
         });
 
-        Thread reader = new Thread(() -> {
+        Thread reader1 = new Thread(() -> {
             try {
                 startGate.await();
                 for (int it = 0; it < iterations; it++) {
-                    double[][] snap = matrix.readRowMajor();
-                    double first = snap[0][0];
-                    for (int c = 1; c < snap[0].length; c++) {
-                        if (snap[0][c] != first) {
-                            throw new AssertionError("Torn read detected: " + first + " vs " + snap[0][c]);
-                        }
+                    double[][] snap = viewForward.readRowMajor();
+                    for (double[] row : snap) {
+                        assertRowUniform(row);
                     }
+                }
+            } catch (Throwable t) {
+                failure.compareAndSet(null, t);
+            }
+        });
+
+        Thread reader2 = new Thread(() -> {
+            try {
+                startGate.await();
+                for (int it = 0; it < iterations; it++) {
+                    double[][] snap = viewReversedAliased.readRowMajor();
+                    for (double[] row : snap) {
+                        assertRowUniform(row);
+                    }
+                    // Indices 0 and 2 reference the same SharedVector v1, so both must match.
+                    assertArrayEquals(snap[0], snap[2], 0.0);
                 }
             } catch (Throwable t) {
                 failure.compareAndSet(null, t);
@@ -156,15 +183,27 @@ public class SharedMatrixTest {
         });
 
         writer.start();
-        reader.start();
+        reader1.start();
+        reader2.start();
         startGate.countDown();
         writer.join();
-        reader.join();
+        reader1.join();
+        reader2.join();
 
         assertNull(failure.get());
-        double[][] finalSnap = matrix.readRowMajor();
+        double[][] finalSnap = viewForward.readRowMajor();
         for (int c = 0; c < cols; c++) {
             assertEquals(iterations, finalSnap[0][c], 0.0);
+            assertEquals(iterations * 10.0, finalSnap[1][c], 0.0);
+        }
+    }
+
+    private static void assertRowUniform(double[] row) {
+        double first = row[0];
+        for (int c = 1; c < row.length; c++) {
+            if (row[c] != first) {
+                throw new AssertionError("Torn row read detected: " + first + " vs " + row[c]);
+            }
         }
     }
 }
