@@ -28,9 +28,9 @@ public class KernelsTest {
                 {0.5, 0.5, -1.0}
         });
         SharedMatrix b1 = mat(new double[][]{{0.0, 0.0, 0.5}});
-        SharedMatrix z1 = mat(new double[4][3]);
+        SharedMatrix z1 = new SharedMatrix(4, 3);
 
-        // Full range [0, 3]
+        // Inclusive range [0, 3]
         Kernels.linear(x, w1, b1, z1).compute(0, 3);
         double[][] actual = z1.readRowMajor();
         assertArrayEquals(new double[]{0.0, 0.0, 0.5}, actual[0], EPS);
@@ -38,7 +38,7 @@ public class KernelsTest {
         assertArrayEquals(new double[]{0.5, -0.5, 1.5}, actual[2], EPS);
         assertArrayEquals(new double[]{1.0, 0.0, 0.5}, actual[3], EPS);
 
-        // Partial range [1, 2] must not overwrite rows 0 or 3.
+        // Inclusive partial range [1, 2] must not overwrite rows 0 or 3.
         SharedMatrix zPartial = mat(new double[][]{
                 {99, 99, 99},
                 {0, 0, 0},
@@ -58,7 +58,7 @@ public class KernelsTest {
         SharedMatrix x = mat(new double[][]{{1e308}});
         SharedMatrix w = mat(new double[][]{{10.0}});
         SharedMatrix b = mat(new double[][]{{0.0}});
-        SharedMatrix z = mat(new double[1][1]);
+        SharedMatrix z = new SharedMatrix(1, 1);
 
         assertThrows(ArithmeticException.class, () -> Kernels.linear(x, w, b, z).compute(0, 0));
     }
@@ -68,12 +68,12 @@ public class KernelsTest {
     @Test
     void testActivateReluAndSigmoid() {
         SharedMatrix zRelu = mat(new double[][]{{-3.5, 0.0, 2.25}});
-        SharedMatrix aRelu = mat(new double[1][3]);
+        SharedMatrix aRelu = new SharedMatrix(1, 3);
         Kernels.activate(zRelu, aRelu, Activation.RELU, null).compute(0, 0);
         assertArrayEquals(new double[]{0.0, 0.0, 2.25}, aRelu.readRowMajor()[0], 0.0);
 
         SharedMatrix zSig = mat(new double[][]{{-2.0, 0.0, 2.0, 1000.0, -1000.0}});
-        SharedMatrix aSig = mat(new double[1][5]);
+        SharedMatrix aSig = new SharedMatrix(1, 5);
         Kernels.activate(zSig, aSig, Activation.SIGMOID, null).compute(0, 0);
         double[] s = aSig.readRowMajor()[0];
         assertEquals(0.11920292202211755, s[0], EPS);
@@ -85,16 +85,15 @@ public class KernelsTest {
 
     @Test
     void testActivateSoftmaxStabilityAndArgmaxRules() {
-        // Test separately to keep rectangular dimensions clean:
         SharedMatrix zStable = mat(new double[][]{{1000.0, 0.0}});
-        SharedMatrix aStable = mat(new double[1][2]);
+        SharedMatrix aStable = new SharedMatrix(1, 2);
         int[] argStable = new int[1];
         Kernels.activate(zStable, aStable, Activation.SOFTMAX, argStable).compute(0, 0);
         assertArrayEquals(new double[]{1.0, 0.0}, aStable.readRowMajor()[0], EPS);
         assertEquals(0, argStable[0]);
 
         SharedMatrix zStd = mat(new double[][]{{1.0, 2.0, 3.0}});
-        SharedMatrix aStd = mat(new double[1][3]);
+        SharedMatrix aStd = new SharedMatrix(1, 3);
         int[] argStd = new int[1];
         Kernels.activate(zStd, aStd, Activation.SOFTMAX, argStd).compute(0, 0);
         assertArrayEquals(
@@ -106,10 +105,10 @@ public class KernelsTest {
 
         // Argmax tie-break chooses smallest index, and compares unrounded values.
         SharedMatrix zTie = mat(new double[][]{
-                {0.0, 0.5, 0.5},            // tie between indices 1 and 2 -> 1
-                {0.5000001, 0.5000002, 0.0} // both round to 0.5 at 6 decimals, unrounded index 1 wins
+                {0.0, 0.5, 0.5},            // exact tie between indices 1 and 2 -> 1
+                {0.5000001, 0.5000002, 0.0} // both round to 0.383652 at 6 decimals; unrounded index 1 wins
         });
-        SharedMatrix aTie = mat(new double[2][3]);
+        SharedMatrix aTie = new SharedMatrix(2, 3);
         int[] argTie = new int[2];
         Kernels.activate(zTie, aTie, Activation.SOFTMAX, argTie).compute(0, 1);
         assertEquals(1, argTie[0]);
@@ -119,45 +118,57 @@ public class KernelsTest {
     @Test
     void testActivateNonFiniteThrowsArithmeticExceptionE8() {
         SharedMatrix z = mat(new double[][]{{Double.NaN, 1.0}});
-        SharedMatrix a = mat(new double[1][2]);
+        SharedMatrix a = new SharedMatrix(1, 2);
         assertThrows(ArithmeticException.class, () -> Kernels.activate(z, a, Activation.RELU, null).compute(0, 0));
     }
 
     // --- 3. LOSS & 4. OUTGRAD ---
 
     @Test
-    void testLossStandardAndExtremeStability() {
+    void testLossStandardExtremeStabilityAndOffset() {
         SharedMatrix z = mat(new double[][]{
                 {1.0, 2.0, 3.0},
                 {1000.0, 0.0, 0.0}
         });
         int[] labels = {1, 1};
-        SharedMatrix losses = mat(new double[2][1]);
+        SharedMatrix losses = new SharedMatrix(2, 1);
         Kernels.loss(z, labels, 0, losses).compute(0, 1);
 
         assertEquals(1.4076059644443806, losses.readRowMajor()[0][0], EPS);
         assertEquals(1000.0, losses.readRowMajor()[1][0], EPS);
+
+        // Non-zero offset writes to losses[offset + i] and reads labels[offset + i].
+        SharedMatrix zOffset = mat(new double[][]{{1.0, 2.0, 3.0}});
+        int[] offsetLabels = {99, 1};
+        SharedMatrix offsetLosses = mat(new double[][]{{77.0}, {0.0}});
+        Kernels.loss(zOffset, offsetLabels, 1, offsetLosses).compute(0, 0);
+
+        assertEquals(77.0, offsetLosses.readRowMajor()[0][0], 0.0);
+        assertEquals(1.4076059644443806, offsetLosses.readRowMajor()[1][0], EPS);
     }
 
     @Test
-    void testOutgradNormalAndSingleExampleMiniBatch() {
+    void testOutgradNormalOffsetAndSingleExampleMiniBatch() {
         SharedMatrix p = mat(new double[][]{
                 {0.09003057317038046, 0.24472847105479764, 0.6652409557748218},
                 {0.5, 0.5, 0.0}
         });
         int[] labels = {1, 0};
-        SharedMatrix g = mat(new double[2][3]);
+        SharedMatrix g = new SharedMatrix(2, 3);
         Kernels.outgrad(p, labels, 0, g).compute(0, 1);
+
+        double[][] gActual = g.readRowMajor();
         assertArrayEquals(
                 new double[]{0.04501528658519023, -0.37763576447260117, 0.3326204778874109},
-                g.readRowMajor()[0],
+                gActual[0],
                 EPS
         );
+        assertArrayEquals(new double[]{-0.25, 0.25, 0.0}, gActual[1], EPS);
 
-        // Last smaller mini-batch B = 1 (matches Section 6.6 example)
+        // Last smaller mini-batch B = 1 with non-zero offset (matches Section 6.6 example)
         SharedMatrix pOne = mat(new double[][]{{1.0, 0.0}});
-        SharedMatrix gOne = mat(new double[1][2]);
-        Kernels.outgrad(pOne, new int[]{1}, 0, gOne).compute(0, 0);
+        SharedMatrix gOne = new SharedMatrix(1, 2);
+        Kernels.outgrad(pOne, new int[]{99, 1}, 1, gOne).compute(0, 0);
         assertArrayEquals(new double[]{1.0, -1.0}, gOne.readRowMajor()[0], EPS);
     }
 
@@ -173,7 +184,7 @@ public class KernelsTest {
                 {0.5, -1.0},
                 {2.0, 0.25}
         });
-        SharedMatrix dW = mat(new double[3][2]);
+        SharedMatrix dW = new SharedMatrix(3, 2);
         Kernels.wgrad(aPrev, g, dW).compute(0, 2);
 
         double[][] actual = dW.readRowMajor();
@@ -195,8 +206,8 @@ public class KernelsTest {
             gArr[i][0] = 1e-16;
         }
         SharedMatrix g = mat(gArr);
-        SharedMatrix partials = mat(new double[2][1]);
-        SharedMatrix db = mat(new double[1][1]);
+        SharedMatrix partials = new SharedMatrix(2, 1);
+        SharedMatrix db = new SharedMatrix(1, 1);
 
         Kernels.bgradPartial(g, partials).compute(0, 1);
         assertEquals(1.0, partials.readRowMajor()[0][0], 0.0);
@@ -219,7 +230,7 @@ public class KernelsTest {
         // ReLU'(0) must be 0 -> col 0: (2*1 + (-4)*(-1))*1 = 6.0; col 1: (2*3 + (-4)*(-1))*0 = 0.0
         SharedMatrix zPrevRelu = mat(new double[][]{{5.0, 0.0}});
         SharedMatrix aPrevRelu = mat(new double[][]{{5.0, 0.0}});
-        SharedMatrix gPrevRelu = mat(new double[1][2]);
+        SharedMatrix gPrevRelu = new SharedMatrix(1, 2);
         Kernels.backprop(gNext, w, zPrevRelu, aPrevRelu, Activation.RELU, gPrevRelu).compute(0, 0);
         assertArrayEquals(new double[]{6.0, 0.0}, gPrevRelu.readRowMajor()[0], EPS);
 
@@ -227,7 +238,7 @@ public class KernelsTest {
         SharedMatrix wSig = mat(new double[][]{{1.0, -1.0}});
         SharedMatrix zPrevSig = mat(new double[][]{{2.0}});
         SharedMatrix aPrevSig = mat(new double[][]{{0.8807970779778823}});
-        SharedMatrix gPrevSig = mat(new double[1][1]);
+        SharedMatrix gPrevSig = new SharedMatrix(1, 1);
         Kernels.backprop(gNext, wSig, zPrevSig, aPrevSig, Activation.SIGMOID, gPrevSig).compute(0, 0);
         assertEquals(0.6299615124210397, gPrevSig.readRowMajor()[0][0], EPS);
     }
@@ -247,7 +258,7 @@ public class KernelsTest {
         });
         SharedMatrix db = mat(new double[][]{{0.1, -0.2}});
 
-        // Units 0..p-1 update W rows, unit p (=2) updates b.
+        // Units 0..p-1 update W rows, unit p (=2) updates b -> inclusive range [0, 2].
         Kernels.update(w, b, dW, db, 0.5).compute(0, 2);
         assertArrayEquals(new double[]{0.9, 2.2}, w.readRowMajor()[0], EPS);
         assertArrayEquals(new double[]{2.5, 4.0}, w.readRowMajor()[1], EPS);
@@ -279,13 +290,13 @@ public class KernelsTest {
             epochArr[i][0] = 1e-16;
         }
         SharedMatrix epochLosses = mat(epochArr);
-        SharedMatrix partials = mat(new double[2][1]);
-        SharedMatrix result = mat(new double[1][1]);
+        SharedMatrix partials = new SharedMatrix(2, 1);
+        SharedMatrix result = new SharedMatrix(1, 1);
 
         Kernels.lossPartial(epochLosses, partials).compute(0, 1);
         Kernels.lossCombine(partials, 64, result).compute(0, 0);
 
-        // Mean over all 64 examples using deterministic block order.
+        // Mean over all 64 examples using deterministic 32-row block order.
         assertEquals(1.000000000000003 / 64.0, result.readRowMajor()[0][0], 0.0);
     }
 }
