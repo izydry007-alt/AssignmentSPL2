@@ -1,5 +1,5 @@
 // Adjust package to match TiredExecutor's package (e.g., scheduling).
-package scheduling;
+import  scheduling.TiredExecutor;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
@@ -32,13 +32,22 @@ public class TiredExecutorTest {
                     tasks.add(() -> counts[idx].incrementAndGet());
                 }
 
-                executor.submitAll(tasks);
-
+                try{
+                    executor.submitAll(tasks);
+                }
+                catch(InterruptedException e){
+                    System.out.println("");
+                }
                 for (int i = 0; i < numTasks; i++) {
                     assertEquals(1, counts[i].get(), "Task " + i + " did not run exactly once for n=" + n);
                 }
             } finally {
-                executor.shutdown();
+                try{
+                    executor.shutdown();
+                }
+                catch(InterruptedException e){
+                    System.out.println("");
+                }
             }
         }
     }
@@ -63,10 +72,20 @@ public class TiredExecutorTest {
                 });
             }
 
-            executor.submitAll(tasks);
+            try{
+                executor.submitAll(tasks);
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
             assertEquals(numTasks, completed.get(), "submitAll returned before all tasks finished");
         } finally {
-            executor.shutdown();
+            try{
+                executor.shutdown();
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
         }
     }
 
@@ -84,21 +103,34 @@ public class TiredExecutorTest {
                 final int idx = i;
                 writers.add(() -> shared[idx] = idx * 3 + 7);
             }
-            executor.submitAll(writers);
-
+            try{
+                executor.submitAll(writers);
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
             final boolean[] ok = new boolean[size];
             List<Runnable> readers = new ArrayList<>();
             for (int i = 0; i < size; i++) {
                 final int idx = i;
                 readers.add(() -> ok[idx] = (shared[idx] == idx * 3 + 7));
             }
-            executor.submitAll(readers);
-
+            try{
+                executor.submitAll(readers);
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
             for (int i = 0; i < size; i++) {
                 assertTrue(ok[i], "Visibility failure at index " + i);
             }
         } finally {
-            executor.shutdown();
+            try{
+                executor.shutdown();
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
         }
     }
 
@@ -107,13 +139,28 @@ public class TiredExecutorTest {
     void testSubmitAllEmptyBatchAndSingleTaskBoundary() {
         TiredExecutor executor = new TiredExecutor(4);
         try {
-            executor.submitAll(Collections.<Runnable>emptyList());
+            try{
+                executor.submitAll(Collections.<Runnable>emptyList());
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
 
             AtomicInteger ran = new AtomicInteger(0);
-            executor.submitAll(Collections.singletonList((Runnable) ran::incrementAndGet));
+            try{
+                executor.submitAll(Collections.singletonList((Runnable) ran::incrementAndGet));
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
             assertEquals(1, ran.get());
         } finally {
-            executor.shutdown();
+            try{
+                executor.shutdown();
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
         }
     }
 
@@ -172,10 +219,20 @@ public class TiredExecutorTest {
             for (int i = 0; i < 5; i++) {
                 recovery.add(recoveryCount::incrementAndGet);
             }
-            executor.submitAll(recovery);
+            try{
+                executor.submitAll(recovery);
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
             assertEquals(5, recoveryCount.get());
         } finally {
-            executor.shutdown();
+            try{
+                executor.shutdown();
+            }
+            catch(InterruptedException e){
+                System.out.println("");
+            }
         }
     }
 
@@ -184,8 +241,18 @@ public class TiredExecutorTest {
     void testShutdownIdempotentAndTerminatesCleanly() {
         // Immediate shutdown with no submitted tasks
         TiredExecutor idleExecutor = new TiredExecutor(3);
-        idleExecutor.shutdown();
-        idleExecutor.shutdown(); // Calling more than once must be a safe no-op.
+        try{
+            idleExecutor.shutdown();
+        }
+        catch(InterruptedException e){
+            System.out.println("");
+        };
+        try{
+            idleExecutor.shutdown();
+        }
+        catch(InterruptedException e){
+            System.out.println("");
+        };
 
         // Shutdown after normal work
         TiredExecutor usedExecutor = new TiredExecutor(2);
@@ -194,10 +261,25 @@ public class TiredExecutorTest {
         for (int i = 0; i < 4; i++) {
             tasks.add(count::incrementAndGet);
         }
-        usedExecutor.submitAll(tasks);
+        try{
+            usedExecutor.submitAll(tasks);
+        }
+        catch(InterruptedException e){
+            System.out.println("");
+        }
         assertEquals(4, count.get());
-        usedExecutor.shutdown();
-        usedExecutor.shutdown();
+        try{
+            usedExecutor.shutdown();
+        }
+        catch(InterruptedException e){
+            System.out.println("");
+        };
+        try{
+            usedExecutor.shutdown();
+        }
+        catch(InterruptedException e){
+            System.out.println("");
+        };
     }
 
     @Test
