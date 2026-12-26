@@ -44,6 +44,6 @@ public final class SchedulingLog implements Closeable {
         Files.write(path, (tasksMessage + "\n").getBytes(StandardCharsets.UTF_8));
         Files.write(path, (WORKER_HEADER + "\n").getBytes(StandardCharsets.UTF_8));
         Files.write(path, (workersMessage + "\n").getBytes(StandardCharsets.UTF_8));
-
+        
     }
 }
