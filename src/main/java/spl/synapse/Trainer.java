@@ -29,6 +29,7 @@ public final class Trainer {
             int minibtch = 0; 
             for(int i = 0; flag; i = i + batchSize){
                 runner.setPosition(epoch,minibtch);
+                
                 int startBatch;
                 int finishBatch;
                 if(i + batchSize < numExamples){

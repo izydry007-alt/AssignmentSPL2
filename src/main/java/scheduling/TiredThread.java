@@ -51,7 +51,6 @@ public class TiredThread extends Thread implements Comparable<TiredThread> {
         try{
             handoff.put(task);
         }
-        } 
         catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 break;
