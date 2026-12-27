@@ -1,4 +1,3 @@
-
 package scheduling;
 import java.util.Random;
 import java.util.ArrayList;
@@ -13,6 +12,8 @@ public class TiredExecutor {
     private volatile boolean failed = false; 
     private int numOfTasks = 0; 
     private volatile Throwable t = null;
+    private final Object shutdownLock = new Object(); 
+    private boolean isShutdown = false;               
 
     public TiredExecutor(int numThreads) {
         if (numThreads < 1) {
@@ -38,6 +39,7 @@ public class TiredExecutor {
     }
 
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
+        tasks = new ArrayList<>(tasks); 
         t = null;
         try{
             while(!tasks.isEmpty() && !failed){
@@ -75,12 +77,18 @@ public class TiredExecutor {
     }
 
     public void shutdown() throws InterruptedException {
-        for(TiredThread worker: workers){
-            worker.shutdown();
-        }
-        for(TiredThread worker: workers){
-            worker.shutdown();
-        }
+        synchronized (shutdownLock) {        
+            if (isShutdown) {                
+                return;                      
+            }                                
+            isShutdown = true;               
+            for(TiredThread worker: workers){
+                worker.shutdown();
+            }
+            for(TiredThread worker: workers){
+                worker.join();               
+            }
+        }                                    
     }
 
     public TiredThread[] getWorkers() {
@@ -147,6 +155,3 @@ public class TiredExecutor {
         }
     }
 }
-            
-
-
