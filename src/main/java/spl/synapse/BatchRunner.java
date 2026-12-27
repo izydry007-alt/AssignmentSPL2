@@ -23,7 +23,7 @@ public final class BatchRunner {
         this.executor = executor; 
         this.numThreads = numThreads; 
         this.log = log; 
-        this.batch = 0;
+        this.batch = 1;
 
     }
 
