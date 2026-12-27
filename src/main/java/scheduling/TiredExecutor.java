@@ -1,3 +1,4 @@
+
 package scheduling;
 import java.util.Random;
 import java.util.ArrayList;
@@ -11,12 +12,17 @@ public class TiredExecutor {
     private int pending;
     private volatile boolean failed = false; 
     private int numOfTasks = 0; 
+    private volatile Throwable t = null;
 
     public TiredExecutor(int numThreads) {
+        if (numThreads < 1) {
+            throw new IllegalArgumentException("numThreads must be at least 1");
+        }
         workers = new TiredThread[numThreads];
+        Random rand = new Random();
         for (int i = 0; i < numThreads; i++) {
-            Random rand = new Random();
-            double num = 0.5 + rand.nextDouble();
+            
+            double num = 0.5 + (1.5 - 0.5) * rand.nextDouble();
             workers[i] = new TiredThread(i, num, this);
         }
 
@@ -32,12 +38,23 @@ public class TiredExecutor {
     }
 
     public void submitAll(List<Runnable> tasks) throws InterruptedException {
+        t = null;
         try{
             while(!tasks.isEmpty() && !failed){
                 act(tasks);
                 
             }
             handler(tasks);
+            if(t != null){
+                failed = false;
+                if (t instanceof RuntimeException) {
+                    throw (RuntimeException) t;
+                }
+                if (t instanceof Error) {
+                    throw (Error) t;
+                }
+                throw new RuntimeException(t);
+            }
         }
         catch(InterruptedException e){
             failed = true;
@@ -49,6 +66,7 @@ public class TiredExecutor {
 
     synchronized void taskCompleted(TiredThread worker, Throwable taskFailure) {
         if(!failed){
+            t = taskFailure;
             failed = (taskFailure != null); 
         }
         idle.add(worker); 
@@ -60,6 +78,9 @@ public class TiredExecutor {
         for(TiredThread worker: workers){
             worker.shutdown();
         }
+        for(TiredThread worker: workers){
+            worker.shutdown();
+        }
     }
 
     public TiredThread[] getWorkers() {
@@ -68,8 +89,8 @@ public class TiredExecutor {
 
     public int getLowestFatigueWorker(){
         int LFI = 0; 
-        for(int i = 1; i < workers.length; i++){
-            if(workers[i].compareTo(workers[LFI]) < 0){
+        for(int i = 1; i < idle.size(); i++){
+            if(idle.get(i).compareTo(idle.get(LFI)) < 0){
                 LFI = i;
             }
         }
@@ -95,12 +116,13 @@ public class TiredExecutor {
             return; 
         }
         if(tasks.isEmpty()){
-            shutdown();
+            return;
         }
     }
 
     public void act(List<Runnable> tasks)throws InterruptedException{
         int lowest;
+        int id;
         synchronized(this){
             while(idle.isEmpty())
                 wait();
@@ -109,16 +131,17 @@ public class TiredExecutor {
              }
             numOfTasks++;
             lowest = getLowestFatigueWorker();
+            id = idle.get(lowest).getWorkerId();
             removeIdle(lowest);
         }
         try{
-            addTask(lowest,tasks.remove(tasks.size() - 1));
+            addTask(id,tasks.remove(0));
         }
         catch(InterruptedException e)
         {
             synchronized(this){
                 numOfTasks--;
-                idle.add(workers[lowest]);  
+                idle.add(workers[id]);  
                 throw e;
             }
         }
