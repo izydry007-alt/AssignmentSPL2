@@ -4,6 +4,7 @@ import spl.synapse.kernel.KernelTask;
 import spl.synapse.kernel.KernelType;
 import scheduling.TiredThread;
 
+import java.io.BufferedWriter;
 import java.io.Closeable;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -16,34 +17,44 @@ public final class SchedulingLog implements Closeable {
     static final String TASK_HEADER = "batch,epoch,step,kernel,target,task,worker,first,last,start_ns,end_ns";
     static final String WORKER_HEADER = "worker,fatigue,time_used_ns,time_idle_ns";
 
-    private Path path; 
-    private String tasksMessage; 
-    private String workersMessage; 
+    private final BufferedWriter writer;
 
     public SchedulingLog(Path path) throws IOException {
-        this.path = path; 
-        Files.write(path, (TASK_HEADER + "\n").getBytes(StandardCharsets.UTF_8));
-        tasksMessage = ""; 
-        workersMessage = "";
+        this.writer = Files.newBufferedWriter(path, StandardCharsets.UTF_8);
+        writer.write(TASK_HEADER);
+        writer.write('\n');
     }
 
-    public void tasks(int batch, int epoch, int step, KernelType kernel, String target, List<KernelTask> tasks){ 
-        for(KernelTask task: tasks){
-            tasksMessage = tasksMessage + ""+batch+","+epoch+","+step+","+kernel.logName()+","+target+","+task.getWorkerId()+","+task.getFirst()+","+task.getLast()+","+task.getStartNs()+","+task.getEndNs()+"\n";
+    public void tasks(int batch, int epoch, int step, KernelType kernel, String target, List<KernelTask> tasks) {
+        try {
+            for (KernelTask task : tasks) {
+                writer.write(batch + "," + epoch + "," + step + ","
+                        + kernel.logName() + "," + target + ","
+                        + task.getIndex() + "," + task.getWorkerId() + ","
+                        + task.getFirst() + "," + task.getLast() + ","
+                        + task.getStartNs() + "," + task.getEndNs() + "\n");
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
     public void workers(TiredThread[] workers) {
-        for(TiredThread worker: workers){
-            workersMessage = ""+worker.getWorkerId()+","+worker.getFatigue()+","+worker.getTimeUsed() +","+worker.getTimeIdle() + "\n";
+        try {
+            writer.write('\n');
+            writer.write(WORKER_HEADER);
+            writer.write('\n');
+            for (TiredThread worker : workers) {
+                writer.write(worker.getWorkerId() + "," + worker.getFatigue() + ","
+                        + worker.getTimeUsed() + "," + worker.getTimeIdle() + "\n");
+            }
+        } catch (IOException e) {
+            throw new UncheckedIOException(e);
         }
     }
 
     @Override
     public void close() throws IOException {
-        Files.write(path, (tasksMessage + "\n").getBytes(StandardCharsets.UTF_8));
-        Files.write(path, (WORKER_HEADER + "\n").getBytes(StandardCharsets.UTF_8));
-        Files.write(path, (workersMessage + "\n").getBytes(StandardCharsets.UTF_8));
-        
+        writer.close();
     }
 }
