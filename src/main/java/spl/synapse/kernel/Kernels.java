@@ -3,13 +3,11 @@ package spl.synapse.kernel;
 import spl.synapse.Activation;
 import memory.SharedMatrix;
 import memory.SharedVector;
-import spl.synapse.kernel.UnitRange;
 
 public final class Kernels {
     public static final int BLOCK = 32;
 
     private Kernels() {
-        throw new UnsupportedOperationException("Not implemented");
     }
 
     public static UnitRange linear(SharedMatrix a, SharedMatrix w, SharedMatrix b, SharedMatrix z) {
