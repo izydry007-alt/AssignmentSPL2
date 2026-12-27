@@ -21,14 +21,18 @@ public final class InferenceRunner {
         SharedMatrix z = new SharedMatrix(a.length(), spec.getLayers().get(0).getWeights()[0].length); 
         runLINEAR(spec, 0, a,z, runner, spec.getInputs().length);
         a = new SharedMatrix(z.length(), z.cols()); 
-        int [] argmax = new int[layers.size()]; 
+        int numInputs = spec.getInputs().length;
+        int[] argmax = new int[numInputs]; 
         runACTIVATOR(spec,0, a,z, runner,z.length(),argmax);
 
-        for(int i = 1; i < spec.getLayers().size(); i++){
-            z = new SharedMatrix(a.length(), spec.getLayers().get(i).getWeights()[0].length);
-            runLINEAR(spec, i, a,z, runner, a.length()); 
-            a = new SharedMatrix(z.length(), z.cols()); 
-            runACTIVATOR(spec,i, a,z, runner,z.length(),argmax);
+        for (int i = 1; i < layers.size(); i++) {
+            int outCols = layers.get(i).getWeights()[0].length;
+            z = new SharedMatrix(a.length(), outCols);
+            runLINEAR(spec, i, a, z, runner, a.length());
+
+            a = new SharedMatrix(z.length(), z.cols());
+            int[] layerArgmax = (i == layers.size() - 1) ? argmax : null;
+            runACTIVATOR(spec, i, a, z, runner, z.length(), layerArgmax);
         }
         
         return OutputWriter.inference(a,argmax); 
