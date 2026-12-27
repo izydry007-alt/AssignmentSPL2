@@ -8,35 +8,26 @@ public final class Partitioner {
     }
 
     public static int chunkSize(int units, int numThreads) {
-        int roundedUp = calc(units,numThreads); 
-        if(roundedUp > 1){return roundedUp;}
-        else{return 1;}
+        if (units <= 0) {
+            return 1;
+        }
+        int targetTasks = 4 * numThreads; 
+        int roundedUp = (units + targetTasks - 1) / targetTasks;
+        return Math.max(1, roundedUp);
     }
 
     public static List<KernelTask> split(int units, int numThreads, UnitRange body) {
-        List<KernelTask> ret = new ArrayList<KernelTask>();
-        int chunkSize = chunkSize(units, numThreads); 
+        List<KernelTask> ret = new ArrayList<>();
+        int chunk = chunkSize(units, numThreads);
         int nextFirst = 0;
         int index = 0;
-        boolean flag = true;
-        while(flag){
-            if(nextFirst + chunkSize >= units){
-                ret.add(new KernelTask(index,nextFirst,units - 1, body));
-                flag = false;
-            }
-            else{
-                ret.add(new KernelTask(index,nextFirst, nextFirst + chunkSize, body));
-                nextFirst = nextFirst + chunkSize + 1;
-            }
-            index = index + 1;
+
+        while (nextFirst < units) {
+            int last = Math.min(nextFirst + chunk - 1, units - 1);
+            ret.add(new KernelTask(index, nextFirst, last, body));
+            nextFirst = last + 1;
+            index++;
         }
         return ret;
-    }
-
-    public static int calc(int units, int numThreads){
-        double num = (units / 1.0) / numThreads;
-        int truncated = (int) num;
-        int roundedUp = (num > truncated) ? truncated + 1 : truncated;
-        return roundedUp; 
     }
 }
