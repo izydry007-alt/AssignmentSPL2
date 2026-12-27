@@ -28,6 +28,7 @@ public final class Partitioner {
                 ret.add(new KernelTask(index,nextFirst, nextFirst + chunkSize, body));
                 nextFirst = nextFirst + chunkSize + 1;
             }
+            index = index + 1;
         }
         return ret;
     }
