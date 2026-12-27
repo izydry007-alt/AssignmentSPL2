@@ -1,7 +1,28 @@
-# SPL 2027 Assignment 2: Synapse
+Authors:
+- Tomer Segal (ID: 217364264)
+- Izhar Deri (ID: 330579333)
 
-<p align="center">
-  <img src=".github/banner.png" alt="Worker threads on a conveyor belt of tasks; the tired worker waits while the main thread calls notifyAll()" width="720">
-</p>
+Submission Date: 27.12.2026
 
-<h1 align="center">Wake up, Worker 2.<br>There are tasks on the belt.</h1>
+Contribution (partner who wrote most of each class):
+
+Tomer Segal:
+- SharedMatrix
+- SharedVector
+- Kernels
+- Activation
+- SharedMatrixTest
+- KernelsTest
+
+Izhar Deri:
+- TiredExecutor
+- TiredThread
+- Training
+- Inference
+- Validator
+- BatchRunner
+- InputParser
+- InputSpec
+- OutputWriter
+- TiredExecutorTest
+- ValidatorTest
