@@ -42,11 +42,11 @@ public final class InferenceRunner {
         SharedMatrix w = new SharedMatrix(spec.getLayers().get(layer).getWeights()); 
         SharedMatrix b = new SharedMatrix(spec.getLayers().get(layer).getBias()); 
         UnitRange body = Kernels.linear(a,w,b,z); 
-        runner.run(KernelType.LINEAR,"layer["+layer+"]",units,body); 
+        runner.run(KernelType.LINEAR,"layers["+layer+"]",units,body); 
     }
 
     public static void runACTIVATOR(InputSpec spec, int layer, SharedMatrix a, SharedMatrix z, BatchRunner runner,int units, int [] argmax){
         UnitRange body = Kernels.activate(z,a,spec.getLayers().get(layer).getActivation(), argmax); 
-        runner.run(KernelType.ACTIVATE,"layer["+layer+"]",units,body); 
+        runner.run(KernelType.ACTIVATE,"layers["+layer+"]",units,body); 
     }
 }
