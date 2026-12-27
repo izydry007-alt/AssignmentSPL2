@@ -48,6 +48,19 @@ public final class SchedulingLog implements Closeable {
                 writer.write(worker.getWorkerId() + "," + worker.getFatigue() + ","
                         + worker.getTimeUsed() + "," + worker.getTimeIdle() + "\n");
             }
+
+            double sum = 0.0;
+            for (TiredThread worker : workers) {
+                sum += worker.getFatigue();
+            }
+            double avg = sum / workers.length;
+
+            double fairnessScore = 0.0;
+            for (TiredThread worker : workers) {
+                double diff = worker.getFatigue() - avg;
+                fairnessScore += diff * diff;
+            }
+            writer.write("fairness,"+fairnessScore);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
