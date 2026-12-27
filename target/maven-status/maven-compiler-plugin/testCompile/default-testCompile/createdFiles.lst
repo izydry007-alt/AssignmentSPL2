@@ -1,0 +1,4 @@
+parser/ValidatorTest.class
+memory/SharedMatrixTest.class
+scheduling/TiredExecutorTest.class
+spl/synapse/kernel/KernelsTest.class

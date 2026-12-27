@@ -3,6 +3,7 @@ package spl.synapse.kernel;
 import spl.synapse.Activation;
 import memory.SharedMatrix;
 import memory.SharedVector;
+import spl.synapse.kernel.UnitRange;
 
 public final class Kernels {
     public static final int BLOCK = 32;
@@ -28,6 +29,9 @@ public final class Kernels {
                         sum += aRow[k] * weights[k][j];
                     }
                     sum += bias[j];
+                    if (!Double.isFinite(sum)) {
+                        throw new ArithmeticException("non-finite value");
+                    }
                     result[j] = sum;
                 }
 
@@ -52,10 +56,27 @@ public final class Kernels {
 
                 if (f.isElementwise()) {
                     for (int j = 0; j < zVals.length; j++) {
-                        result[j] = f.apply(zVals[j]);
+                        if (!Double.isFinite(zVals[j])) {
+                            throw new ArithmeticException("non-finite value");
+                        }
+                        double val= f.apply(zVals[j]);
+                        if (!Double.isFinite(val)) {
+                            throw new ArithmeticException("non-finite value");
+                        }
+                        result[j] = val;
                     }
                 } else {
+                    for (int j = 0; j < zVals.length; j++) {
+                        if (!Double.isFinite(zVals[j])) {
+                            throw new ArithmeticException("non-finite value");
+                        }
+                    }
                     Activation.softmaxRow(zVals, result);
+                    for (int j = 0; j < result.length; j++) {
+                        if (!Double.isFinite(result[j])) {
+                            throw new ArithmeticException("non-finite value");
+                        }
+                    }
                 }
 
                 SharedVector aRow = a.get(i);

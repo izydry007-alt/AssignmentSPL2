@@ -16,7 +16,7 @@ public class TiredExecutor {
         workers = new TiredThread[numThreads];
         for (int i = 0; i < numThreads; i++) {
             Random rand = new Random();
-            double num = rand.nextDouble(0.5, 1.5);
+            double num = 0.5 + rand.nextDouble();
             workers[i] = new TiredThread(i, num, this);
         }
 
