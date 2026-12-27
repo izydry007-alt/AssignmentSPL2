@@ -71,7 +71,7 @@ public final class Trainer {
 
                 SharedMatrix g = new SharedMatrix(curBatchSize, a.cols());
                 UnitRange ogBody = Kernels.outgrad(a, labels, startBatch, g);
-                runner.run(KernelType.OUTGRAD, "layer[" + (numLayers - 1) + "]", curBatchSize, ogBody);
+                runner.run(KernelType.OUTGRAD, "layers[" + (numLayers - 1) + "]", curBatchSize, ogBody);
 
                 for (int k = numLayers - 1; k >= 0; k--) {
                     SharedMatrix w = weights.get(k);
@@ -79,16 +79,16 @@ public final class Trainer {
 
                     SharedMatrix dW = new SharedMatrix(w.length(), w.cols());
                     UnitRange wgBody = Kernels.wgrad(layersA[k], g, dW);
-                    runner.run(KernelType.WGRAD, "layer[" + k + "]", dW.length(), wgBody);
+                    runner.run(KernelType.WGRAD, "layers[" + k + "]", dW.length(), wgBody);
 
                     int numBgradBlocks = (curBatchSize + Kernels.BLOCK - 1) / Kernels.BLOCK;
                     SharedMatrix bgradBlocks = new SharedMatrix(numBgradBlocks, g.cols());
                     UnitRange bgBody = Kernels.bgradPartial(g, bgradBlocks);
-                    runner.run(KernelType.BGRAD_PARTIAL, "layer[" + k + "]", numBgradBlocks, bgBody);
+                    runner.run(KernelType.BGRAD_PARTIAL, "layers[" + k + "]", numBgradBlocks, bgBody);
 
                     SharedMatrix db = new SharedMatrix(1, g.cols());
                     UnitRange bgcBody = Kernels.bgradCombine(bgradBlocks, db);
-                    runner.run(KernelType.BGRAD_COMBINE, "layer[" + k + "]", db.cols(), bgcBody);
+                    runner.run(KernelType.BGRAD_COMBINE, "layers[" + k + "]", db.cols(), bgcBody);
 
                     SharedMatrix gPrev = null;
                     if (k > 0) {
@@ -97,11 +97,11 @@ public final class Trainer {
                                 g, w, layersZ[k - 1], layersA[k],
                                 layers.get(k - 1).getActivation(), gPrev
                         );
-                        runner.run(KernelType.BACKPROP, "layer[" + k + "]", curBatchSize, bpBody);
+                        runner.run(KernelType.BACKPROP, "layers[" + k + "]", curBatchSize, bpBody);
                     }
 
                     UnitRange upBody = Kernels.update(w, b, dW, db, spec.getLearningRate());
-                    runner.run(KernelType.UPDATE, "layer[" + k + "]", w.length() + 1, upBody);
+                    runner.run(KernelType.UPDATE, "layers[" + k + "]", w.length() + 1, upBody);
 
                     if (k > 0) {
                         g = gPrev;
@@ -110,6 +110,8 @@ public final class Trainer {
 
                 minibatchIndex++;
             }
+
+            runner.setPosition(epoch, 0);
 
             int numLossBlocks = (numExamples + Kernels.BLOCK - 1) / Kernels.BLOCK;
             SharedMatrix lossBlocks = new SharedMatrix(numLossBlocks, 1);
@@ -128,13 +130,13 @@ public final class Trainer {
     public static void runLINEAR(int layer, SharedMatrix a, SharedMatrix w, SharedMatrix b,
                                  SharedMatrix z, BatchRunner runner, int units) {
         UnitRange body = Kernels.linear(a, w, b, z);
-        runner.run(KernelType.LINEAR, "layer[" + layer + "]", units, body);
+        runner.run(KernelType.LINEAR, "layers[" + layer + "]", units, body);
     }
 
     public static void runACTIVATOR(InputSpec spec, int layer, SharedMatrix a, SharedMatrix z,
                                     BatchRunner runner, int units, int[] argmax) {
         UnitRange body = Kernels.activate(z, a, spec.getLayers().get(layer).getActivation(), argmax);
-        runner.run(KernelType.ACTIVATE, "layer[" + layer + "]", units, body);
+        runner.run(KernelType.ACTIVATE, "layers[" + layer + "]", units, body);
     }
 
     public static double[][] copyRows(double[][] source, int x, int y) {
