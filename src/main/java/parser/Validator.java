@@ -16,17 +16,19 @@ public final class Validator {
     public static InputSpec validate(Path inputFile) throws SynapseException {
         InputParser parser = new InputParser();
         JsonNode spec = parser.parse(inputFile.toString());
-
-        String mode = spec.get("mode").asText();
         JsonNode modeNode = spec.get("mode");
-        if(isvalid(modeNode, "string", flag -> !mode.equals("train")) && !mode.equals("infer")) {
+        if(modeNode.isNull()){
+            throw SynapseException.malformed();
+        }
+        String mode = modeNode.asText(); 
+        if(isvalid(modeNode, "string" )|| (!mode.equals("train")) && !mode.equals("infer")){
             throw SynapseException.malformed();
         }
 
         //E1 start
         JsonNode layers = spec.get("layers");
         JsonNode inputs = spec.get("inputs");
-        if((isvalid(layers,"array", flag -> layers.size() == 0)) || (isvalid(inputs,"array", flag -> inputs.size() == 0))) {
+        if((isvalid(layers,"array"))|| layers.size() == 0 || (isvalid(inputs,"array"))) {
             throw SynapseException.malformed();
         }
 
@@ -34,13 +36,13 @@ public final class Validator {
         for(JsonNode layer : layers) {
             JsonNode weights = layer.get("weights");
             JsonNode bias = layer.get("bias");
-            if(isvalid(weights,"array", flag -> weights.size() == 0)) {
+            if(isvalid(weights,"array")) {
                 throw SynapseException.malformed();
             }
-            if(isvalid(bias,"array", flag -> bias.size() == 0)) {
+            if(isvalid(bias,"array")) {
                 throw SynapseException.malformed();
             }
-            if(isvalid(layer.get("activation"),"string", flag -> false)) {
+            if(isvalid(layer.get("activation"),"string")) {
                 throw SynapseException.malformed();
             }
         }
@@ -48,29 +50,29 @@ public final class Validator {
         
 
         if(mode.equals("train")) {
-            if(isvalid(spec.get("labels"),"array", labels -> labels.size() == 0)) {
+            if(isvalid(spec.get("labels"),"array")) {
                 throw SynapseException.malformed();
             }
-            if(isvalid(spec.get("learningRate"),"number", lr -> lr.asDouble() <= 0)) {
+            if(isvalid(spec.get("learningRate"),"number")) {
                 throw SynapseException.malformed();
             }
-            if(isvalid(spec.get("epochs"),"number", epochs -> epochs.asInt() <= 0)) {
+            if(isvalid(spec.get("epochs"),"number")) {
                 throw SynapseException.malformed();
             }
-            if(isvalid(spec.get("batchSize"),"number", batchSize -> batchSize.asInt() <= 0)) {
+            if(isvalid(spec.get("batchSize"),"number")) {
                 throw SynapseException.malformed();
             }
         }
         //E1 end
 
         //E6 start
-        if (!isMatrixValid(inputs)) {
+        if (!isMatrixValidDouble(inputs)) {
             throw SynapseException.invalidMatrix("inputs");
         }
 
         int index = 0;
         for (JsonNode layer : layers) {
-            if (!isMatrixValid(layer.get("weights"))) {
+            if (!isMatrixValidDouble(layer.get("weights"))) {
                 throw SynapseException.invalidMatrix("layers[" + index + "].weights");
             }
             index++;
@@ -78,7 +80,7 @@ public final class Validator {
         
         index = 0;
         for (JsonNode layer : layers) {
-            if (!isMatrixValid(layer.get("bias"))) {
+            if (!isMatrixValidDouble(layer.get("bias"))) {
                 throw SynapseException.invalidMatrix("layers[" + index + "].bias");
             }
             index++;
@@ -92,6 +94,7 @@ public final class Validator {
             if (!isValidActivation(layer.get("activation").asText())) {
                 throw SynapseException.unknownActivation(index, layer.get("activation").asText());
             }
+            index = index + 1;
         }
 
         //E2 end
@@ -124,13 +127,13 @@ public final class Validator {
         //E7.2
 
         if(layers.get(0).get("bias").get(0).size() != layers.get(0).get("weights").get(0).size() || layers.get(0).get("bias").size() != 1){
-            throw SynapseException.biasMismatch(0,layers.get(0).get("weights").get(0).size(), layers.get(0).get("bias").get(0).size(), layers.get(0).get("bias").size());
+            throw SynapseException.biasMismatch(0,layers.get(0).get("weights").get(0).size(), layers.get(0).get("bias").size(), layers.get(0).get("bias").get(0).size());
         }
 
         for (int i = 0; i < layers.size() - 1; i++){
 
             if(layers.get(i + 1).get("bias").get(0).size() != layers.get(i + 1).get("weights").get(0).size() || layers.get(i + 1).get("bias").size() != 1){
-                throw SynapseException.biasMismatch(i + 1,layers.get(i + 1).get("weights").get(0).size(), layers.get(i + 1).get("bias").get(0).size(), layers.get(i + 1).get("bias").size());
+                throw SynapseException.biasMismatch(i + 1,layers.get(i + 1).get("weights").get(0).size(),layers.get(i + 1).get("bias").size(),layers.get(i + 1).get("bias").get(0).size());
             }
         }
 
@@ -140,29 +143,31 @@ public final class Validator {
 
         //for training mode
         //E5 start
-        if(layers.get(layers.size() - 1).get("activation").asText() != "softmax"){
-            throw SynapseException.trainRequiresSoftmax(layers.size() - 1);
-        }
+        if(spec.get("mode").asText().equals("train")){
+            if((layers.get(layers.size() - 1).get("activation").asText()).equals("softmax")){
+                throw SynapseException.trainRequiresSoftmax(layers.size() - 1);
+            }
 
-        //E3 start
-        if(!Double.isFinite(spec.get("learningRate").asDouble())){
-            throw SynapseException.badHyperParameter("learningRate"); 
-        }
-        if (spec.get("epochs").asInt() < 1) {
-            throw SynapseException.badHyperParameter("epochs");
-        }
-        if (spec.get("batchSize").asInt() < 1) {
-            throw SynapseException.badHyperParameter("batchSize");
-        }
+            //E3 start
+            if(!Double.isFinite(spec.get("learningRate").asDouble())){
+                throw SynapseException.badHyperParameter("learningRate"); 
+            }
+            if (spec.get("epochs").asInt() > 0 && spec.get("epochs").asInt() < 1) {
+                throw SynapseException.badHyperParameter("epochs");
+            }
+            if (spec.get("batchSize").asInt() > 0 && spec.get("batchSize").asInt() < 1) {
+                throw SynapseException.badHyperParameter("batchSize");
+            }
 
-        //E4 start
-        if(spec.get("inputs").size() != spec.get("labels").size()){
-            throw SynapseException.labelsMismatch();
-        }
-        
-        for(int i = 0; i < spec.get("labels").size(); i++){
-            if(( 0 > spec.get("labels").get(i).asInt() || spec.get("labels").get(i).asInt() >= spec.get("layers").get(i).get("bias").size())){
-                throw SynapseException.badLabel(i);
+            //E4 start
+            if(spec.get("inputs").size() != spec.get("labels").size()){
+                throw SynapseException.labelsMismatch();
+            }
+            
+            for(int i = 0; i < spec.get("labels").size(); i++){
+                if(( 0 > spec.get("labels").get(i).asInt() || spec.get("labels").get(i).asInt() >= spec.get("layers").get(i).get("bias").size())){
+                    throw SynapseException.badLabel(i);
+                }
             }
         }
 
@@ -178,21 +183,35 @@ public final class Validator {
         }
     }
 
-    public static boolean isvalid(JsonNode o, String type, Function<JsonNode,Boolean> subValidator) {
+    public static boolean isvalid(JsonNode o, String type) {
         if (o == null || o.isNull() || !o.getNodeType().name().equals(type.toUpperCase())) {
             return true;
         }
-        return subValidator.apply(o);
+        return false;
     }
 
-    public static boolean isMatrixValid(JsonNode matrix) {
-        if (matrix == null || matrix.size() == 0) {
+    public static boolean isMatrixValidDouble(JsonNode matrix) {
+        if (matrix == null || !matrix.isArray() || matrix.size() == 0) {
             return false;
+        }
+
+        JsonNode first = matrix.get(0); 
+        
+        if (!first.isArray()) {
+          return false;
         }
         int cols = matrix.get(0).size();
         for (JsonNode row : matrix) {
+            if (!row.isArray()) {
+                return false;
+            }
             if (row.size() != cols) {
                 return false;
+            }
+            for(JsonNode ta: row){
+                if(!ta.isInt()){
+                    return false;
+                }
             }
         }
         return true;
